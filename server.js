@@ -46,8 +46,8 @@ app.get("/listings", auth, async (req, res) => {
 
 app.post("/listings", auth, async (req, res) => {
     try {
-        const { title, price } = req.body;
-        const item = await Listing.create({ title, price });
+        const { title, price, description, category, phone } = req.body;
+        const item = await Listing.create({ title, price, description, category, phone, owner: req.userId });
         res.status(201).json(item);
     } catch (err) {
         res.status(400).json({ message: err.message });
