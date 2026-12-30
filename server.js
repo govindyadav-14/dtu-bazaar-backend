@@ -8,6 +8,8 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
+const multer = require("multer");
+const cloudinary = require("cloudinary").v2;
 
 const mailer = nodemailer.createTransport({
     service: "gmail",
@@ -21,7 +23,20 @@ mongoose
 const app = express();
 app.use(express.json());
 
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
+    fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith("image/")),
+});
 
+function uploadPhoto(buffer) {
+    return new Promise((resolve, reject) => {
+        cloudinary.uploader
+            .upload_stream({ folder: "dtubazaar" }, (err, result) =>
+                err ? reject(err) : resolve(result.secure_url))
+            .end(buffer);
+    });
+}
 
 
 function requireValidId(req, res, next) {
@@ -44,10 +59,11 @@ app.get("/listings", auth, async (req, res) => {
     res.json(listings);
 });
 
-app.post("/listings", auth, async (req, res) => {
+app.post("/listings", auth, upload.single("photo"), async (req, res) => {
     try {
-        const { title, price, description, category, phone } = req.body;
-        const item = await Listing.create({ title, price, description, category, phone, owner: req.userId });
+        const { title, price, description, category, phone } = req.body || {};
+        const photoUrl = req.file ? await uploadPhoto(req.file.buffer) : undefined;
+        const item = await Listing.create({ title, price, description, category, phone, photoUrl, owner: req.userId });
         res.status(201).json(item);
     } catch (err) {
         res.status(400).json({ message: err.message });
@@ -155,4 +171,6 @@ app.post("/login", async (req, res) => {
         res.status(400).json({ message: "Login failed" });
     }
 });
+
+
 app.listen(5000, () => console.log("Running on http://localhost:5000"));

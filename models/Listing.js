@@ -12,6 +12,7 @@ const listingSchema = new mongoose.Schema(
             default: "Other",
         },
         phone: { type: String, required: true, match: /^[6-9]\d{9}$/ },
+        photoUrl: { type: String },
         status: { type: String, enum: ["available", "sold"], default: "available" },
     },
     { timestamps: true }
