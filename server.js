@@ -1,8 +1,10 @@
 const express = require("express");
 const path = require("path");
+
 const Listing = require("./models/Listing");
 const bcrypt = require("bcryptjs");
 const User = require("./models/User");
+
 const jwt = require("jsonwebtoken");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const mongoose = require("mongoose");
@@ -10,6 +12,8 @@ const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
+const cors = require("cors");
+
 
 const mailer = nodemailer.createTransport({
     service: "gmail",
@@ -22,7 +26,17 @@ mongoose
 
 const app = express();
 app.use(express.json());
+app.use(cors({ origin: "http://localhost:5173" }));
 
+const rateLimit = require("express-rate-limit");
+
+const authLimit = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 10,
+    message: { message: "Too many attempts. Try again in 15 minutes." },
+});
+
+app.use(["/signup", "/login", "/verify"], authLimit);
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
