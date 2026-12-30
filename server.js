@@ -19,20 +19,32 @@ const mailer = nodemailer.createTransport({
     service: "gmail",
     auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
 });
-mongoose
-    .connect(process.env.MONGO_URI)
-    .then(() => console.log("MongoDB connected"))
-    .catch((err) => console.log(err.message));
-
 const app = express();
+app.set("trust proxy", 1);
 app.use(express.json());
-app.use(cors({ origin: "http://localhost:5173" }));
+app.use(cors({
+    origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
+}));
 
-const rateLimit = require("express-rate-limit");
+let dbPromise;
+app.use(async (req, res, next) => {
+    try {
+        dbPromise ||= mongoose.connect(process.env.MONGO_URI);
+        await dbPromise;
+        next();
+    } catch (err) {
+        dbPromise = null;
+        console.log("DB error:", err.message);
+        res.status(500).json({ message: "Database unavailable" });
+    }
+});
+
+const { rateLimit } = require("express-rate-limit");
 
 const authLimit = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     limit: 10,
+    validate: { forwardedHeader: false },
     message: { message: "Too many attempts. Try again in 15 minutes." },
 });
 
@@ -185,6 +197,8 @@ app.post("/login", async (req, res) => {
         res.status(400).json({ message: "Login failed" });
     }
 });
+module.exports = app;
 
-
-app.listen(5000, () => console.log("Running on http://localhost:5000"));
+if (!process.env.VERCEL) {
+    app.listen(5000, () => console.log("Running on http://localhost:5000"));
+}
