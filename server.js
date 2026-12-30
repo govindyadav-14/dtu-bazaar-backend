@@ -23,7 +23,7 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(express.json());
 app.use(cors({
-    origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
+    origin: ["http://localhost:5173", process.env.CLIENT_URL].filter(Boolean),
 }));
 
 let dbPromise;
@@ -98,8 +98,8 @@ app.post("/listings", auth, upload.single("photo"), async (req, res) => {
 
 app.put("/listings/:id", auth, async (req, res) => {
     try {
-        const item = await Listing.findByIdAndUpdate(
-            req.params.id,
+        const item = await Listing.findOneAndUpdate(
+            { _id: req.params.id, owner: req.userId },
             { price: req.body.price },
             { returnDocument: "after", runValidators: true }
         );
@@ -112,7 +112,7 @@ app.put("/listings/:id", auth, async (req, res) => {
 
 app.delete("/listings/:id", auth, async (req, res) => {
     try {
-        const item = await Listing.findByIdAndDelete(req.params.id);
+        const item = await Listing.findOneAndDelete({ _id: req.params.id, owner: req.userId });
         if (!item) return res.status(404).json({ message: "Item not found" });
         res.json({ message: "Item removed" });
     } catch (err) {
